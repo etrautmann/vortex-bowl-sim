@@ -11,15 +11,16 @@ export type BowlParams = {
   coneAngleDeg: number;
 };
 
-// Dark (center) → Light (edge): ebony, wenge, walnut, mahogany, cherry, maple, ash
+// Dark (center) → Light (edge): ebony, wenge, walnut, bloodwood, padauk, cherry, maple, light maple
 export const DEFAULT_LAYERS: Layer[] = [
-  { color: '#1C1008', thickness: 5 },  // ebony
-  { color: '#3A2416', thickness: 5 },  // wenge
-  { color: '#5C3D1E', thickness: 5 },  // walnut
-  { color: '#8B3A2A', thickness: 5 },  // mahogany
-  { color: '#B05A2A', thickness: 5 },  // cherry
-  { color: '#D4A870', thickness: 5 },  // maple
-  { color: '#F0E0C0', thickness: 5 },  // ash
+  { color: '#160A05', thickness: 5 },  // ebony
+  { color: '#2A1408', thickness: 5 },  // wenge
+  { color: '#4A2A12', thickness: 5 },  // walnut
+  { color: '#761814', thickness: 5 },  // bloodwood
+  { color: '#96401E', thickness: 5 },  // padauk
+  { color: '#A85A28', thickness: 5 },  // cherry
+  { color: '#C07838', thickness: 5 },  // maple
+  { color: '#E8C878', thickness: 5 },  // light maple
 ];
 
 export const DEFAULT_PARAMS: BowlParams = {

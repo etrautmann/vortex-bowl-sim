@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { BowlParams, Layer } from '../state/params';
 import { CrossSection } from './CrossSection';
@@ -40,9 +41,11 @@ function SliderRow({ label, min, max, step, value, onChange, unit = '' }: {
   );
 }
 
-function Btn({ children, onClick, active }: { children: ReactNode; onClick: () => void; active?: boolean }) {
+function Btn({ children, onClick, active, title }: {
+  children: ReactNode; onClick: () => void; active?: boolean; title?: string;
+}) {
   return (
-    <button onClick={onClick} style={{
+    <button onClick={onClick} title={title} style={{
       background: active ? '#7b68ee' : '#2e2e48',
       color: active ? '#fff' : '#ccc',
       border: '1px solid ' + (active ? '#7b68ee' : '#444'),
@@ -81,7 +84,6 @@ function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (l
 
     const onMove = (ev: MouseEvent) => {
       const raw = (ev.clientX - startX) * mmPerPx;
-      // Clamp so neither side goes below MIN_MM
       const delta = Math.max(MIN_MM - startLeft, Math.min(startRight - MIN_MM, raw));
       onChange(layers.map((l, i) => {
         if (i === divIdx)     return { ...l, thickness: Math.round((startLeft  + delta) * 10) / 10 };
@@ -97,7 +99,6 @@ function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (l
     window.addEventListener('mouseup', onUp);
   };
 
-  // Compute segment positions
   let cum = 0;
   const segments = layers.map(l => {
     const x = (cum / total) * W;
@@ -106,12 +107,10 @@ function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (l
     return { x, w, color: l.color };
   });
 
-  // Divider x-positions (between adjacent segments)
-  const dividers = segments.slice(0, -1).map((s, i) => s.x + s.w);
+  const dividers = segments.slice(0, -1).map(s => s.x + s.w);
 
   return (
     <div style={{ position: 'relative', width: W, height: H, marginBottom: 10, flexShrink: 0, userSelect: 'none' }}>
-      {/* Colored segments */}
       <div style={{ position: 'absolute', inset: 0, borderRadius: 4, overflow: 'hidden' }}>
         {segments.map((s, i) => (
           <div key={i} style={{
@@ -120,8 +119,6 @@ function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (l
           }} />
         ))}
       </div>
-
-      {/* Draggable dividers */}
       {dividers.map((px, i) => (
         <div key={i}
           onMouseDown={e => handleMouseDown(i, e)}
@@ -132,31 +129,46 @@ function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (l
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
-          <div style={{
-            width: 2, height: H,
-            background: 'rgba(0,0,0,0.55)',
-            pointerEvents: 'none',
-          }} />
+          <div style={{ width: 2, height: H, background: 'rgba(0,0,0,0.55)', pointerEvents: 'none' }} />
         </div>
       ))}
     </div>
   );
 }
 
-function LayerRow({ layer, index, total, onChange, onRemove, onMove }: {
-  layer: Layer; index: number; total: number;
-  onChange: (l: Layer) => void; onRemove: () => void; onMove: (dir: -1 | 1) => void;
+function LayerRow({ layer, index, dragFrom, dragOver, onChange, onRemove, onClone, onDragStart, onDragEnter, onDragEnd, onDrop }: {
+  layer: Layer; index: number; dragFrom: number | null; dragOver: number | null;
+  onChange: (l: Layer) => void; onRemove: () => void; onClone: () => void;
+  onDragStart: () => void; onDragEnter: () => void; onDragEnd: () => void; onDrop: () => void;
 }) {
+  const isBeingDragged = dragFrom === index;
+  const isDropTarget = dragOver === index && dragFrom !== null && dragFrom !== index;
+
   return (
-    <div style={{
-      display: 'flex', gap: 5, alignItems: 'center',
-      padding: '5px 0', borderBottom: '1px solid #1e1e2e',
-    }}>
+    <div
+      draggable
+      onDragStart={onDragStart}
+      onDragEnter={onDragEnter}
+      onDragOver={e => e.preventDefault()}
+      onDragEnd={onDragEnd}
+      onDrop={e => { e.preventDefault(); onDrop(); }}
+      style={{
+        display: 'flex', gap: 5, alignItems: 'center',
+        padding: '5px 0',
+        borderBottom: '1px solid #1e1e2e',
+        borderTop: isDropTarget ? '2px solid #7b68ee' : '2px solid transparent',
+        opacity: isBeingDragged ? 0.35 : 1,
+        cursor: 'grab',
+      }}
+    >
+      {/* Drag handle */}
+      <span style={{ color: '#3a3a5a', fontSize: 13, userSelect: 'none', cursor: 'grab', flexShrink: 0 }}>
+        ⠿
+      </span>
       <Swatch color={layer.color} onChange={c => onChange({ ...layer, color: c })} />
       <div style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>
-        <Btn onClick={() => onMove(-1)}>↑</Btn>
-        <Btn onClick={() => onMove(1)}>↓</Btn>
-        <Btn onClick={onRemove}>✕</Btn>
+        <Btn onClick={onClone} title="Duplicate layer">⊕</Btn>
+        <Btn onClick={onRemove} title="Remove layer">✕</Btn>
       </div>
     </div>
   );
@@ -167,19 +179,31 @@ export function Controls({
   cutawayEnabled, onCutawayToggle,
   cutawayY, onCutawayY,
 }: ControlsProps) {
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+
   const updateLayer = (i: number, l: Layer) => {
     const layers = [...params.layers]; layers[i] = l;
     onChange({ ...params, layers });
   };
+
   const addLayer = () =>
     onChange({ ...params, layers: [...params.layers, { color: '#888888', thickness: 5 }] });
+
   const removeLayer = (i: number) =>
     onChange({ ...params, layers: params.layers.filter((_, idx) => idx !== i) });
-  const moveLayer = (i: number, dir: -1 | 1) => {
+
+  const cloneLayer = (i: number) => {
     const layers = [...params.layers];
-    const j = i + dir;
-    if (j < 0 || j >= layers.length) return;
-    [layers[i], layers[j]] = [layers[j], layers[i]];
+    layers.splice(i + 1, 0, { ...layers[i] });
+    onChange({ ...params, layers });
+  };
+
+  const handleDrop = (toIndex: number) => {
+    if (dragFrom === null || dragFrom === toIndex) return;
+    const layers = [...params.layers];
+    const [moved] = layers.splice(dragFrom, 1);
+    layers.splice(toIndex, 0, moved);
     onChange({ ...params, layers });
   };
 
@@ -240,7 +264,6 @@ export function Controls({
         </Btn>
       </div>
 
-      {/* Proportional thickness bar */}
       <LayerThicknessBar
         layers={params.layers}
         onChange={layers => onChange({ ...params, layers })}
@@ -249,12 +272,21 @@ export function Controls({
         drag dividers · H = {totalH.toFixed(1)} mm half-width
       </div>
 
-      {/* Layer color + order rows */}
       {params.layers.map((layer, i) => (
-        <LayerRow key={i} layer={layer} index={i} total={params.layers.length}
+        <LayerRow
+          key={i}
+          layer={layer}
+          index={i}
+          dragFrom={dragFrom}
+          dragOver={dragOver}
           onChange={l => updateLayer(i, l)}
           onRemove={() => removeLayer(i)}
-          onMove={dir => moveLayer(i, dir)} />
+          onClone={() => cloneLayer(i)}
+          onDragStart={() => setDragFrom(i)}
+          onDragEnter={() => setDragOver(i)}
+          onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
+          onDrop={() => { handleDrop(i); setDragFrom(null); setDragOver(null); }}
+        />
       ))}
 
       <button onClick={addLayer} style={{
