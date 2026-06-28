@@ -55,6 +55,8 @@ export function Bowl({ params, cutawayEnabled, cutawayY }: BowlProps) {
         uColors:          { value: padColors(colors) },
         uCutawayEnabled:  { value: false },
         uCutawayY:        { value: 35 },
+        uROuterMax:       { value: params.baseRadius + params.blankHeight * Math.tan(params.coneAngleDeg * Math.PI / 180) },
+        uLayerHalfWidth:  { value: edges[edges.length - 1] },
       },
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,6 +77,8 @@ export function Bowl({ params, cutawayEnabled, cutawayY }: BowlProps) {
     u.uColors.value          = padColors(colors);
     u.uCutawayEnabled.value  = cutawayEnabled;
     u.uCutawayY.value        = cutawayY;
+    u.uROuterMax.value       = params.baseRadius + params.blankHeight * Math.tan(params.coneAngleDeg * Math.PI / 180);
+    u.uLayerHalfWidth.value  = edges[edges.length - 1];
   });
 
   return <mesh geometry={geometry} material={material} />;

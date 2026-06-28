@@ -68,7 +68,7 @@ function Swatch({ color, onChange }: { color: string; onChange: (c: string) => v
 function LayerThicknessBar({ layers, onChange }: { layers: Layer[]; onChange: (ls: Layer[]) => void }) {
   const W = 268;
   const H = 32;
-  const MIN_MM = 0.5;
+  const MIN_MM = 0.1;
   const total = layers.reduce((s, l) => s + l.thickness, 0);
   if (total <= 0 || layers.length === 0) return null;
 
